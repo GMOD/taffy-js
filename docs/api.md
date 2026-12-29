@@ -1,11 +1,37 @@
 # API
 
-- [The sink](#the-sink)
-- [Genome names](#genome-names)
-- [Methods](#methods)
-- [Parsers](#parsers)
+## `openTaf(args)` and `openMaf(args)`
 
-## The sink
+Open a `.taf.gz` or a `.maf.gz`. Each reads the index and resolves to a
+`TaiFile`.
+
+| Arg             | Type                | Description                                                                                        |
+| --------------- | ------------------- | -------------------------------------------------------------------------------------------------- |
+| `filehandle`    | `GenericFilehandle` | The alignment, as a [generic-filehandle2](https://github.com/GMOD/generic-filehandle2) filehandle  |
+| `taiFilehandle` | `GenericFilehandle` | The `.tai` index                                                                                   |
+| `sampleIds`     | `Set<string>?`      | Genomes to read, or a promise of them. Defaults to every genome; see [Genome names](#genome-names) |
+| `signal`        | `AbortSignal?`      | Aborts the reads that open the file                                                                |
+
+## `TaiFile`
+
+A `query` is `{ refName, start, end }`, 0-based and half-open. `opts` is
+`{ signal }`, an `AbortSignal`.
+
+- `readBlocks(query, sink, opts)`: read the blocks overlapping a region into a
+  [sink](#mafblocksink), in file order.
+- `getRefNames()`: the reference sequences in the index.
+- `estimatedBytes(regions)`: the compressed bytes that reading an array of
+  queries downloads, from the index. A read at the end of the last sequence can
+  download more.
+
+To report progress between the download and the parse, call the two halves of
+`readBlocks` yourself:
+
+- `readSlice(query, opts)`: the download. Resolves to `undefined` if the index
+  lacks the reference sequence.
+- `parseSlice(slice, query, sink)`: the parse, which is synchronous.
+
+## `MafBlockSink`
 
 `readBlocks` calls the methods of a sink that you pass in, and builds no object
 per block or row. An alignment of 470 genomes has 470 rows in every block, which
@@ -14,7 +40,7 @@ a caller can pack straight into typed arrays.
 For each block, the reader calls `startBlock`, then `addRow` for each row, then
 `addEmpty` for each MAF `e` line.
 
-### startBlock
+### `startBlock(id, start, end, ref, refFrom, refTo, refSampleId)`
 
 | Argument           | Description                                                              |
 | ------------------ | ------------------------------------------------------------------------ |
@@ -26,7 +52,7 @@ For each block, the reader calls `startBlock`, then `addRow` for each row, then
 
 The reader reverse complements a block whose reference row is on the `-` strand.
 
-### addRow
+### `addRow(sampleId, text, from, to, srcRefName, srcStart, strand, srcSize, context)`
 
 | Argument     | Description                                                                |
 | ------------ | -------------------------------------------------------------------------- |
@@ -39,16 +65,16 @@ The reader reverse complements a block whose reference row is on the `-` strand.
 | `srcSize`    | length of the source sequence                                              |
 | `context`    | the row's MAF `i` line, if it has one                                      |
 
-### addEmpty
+### `addEmpty(sampleId, empty)`
 
 | Argument   | Description                                                                          |
 | ---------- | ------------------------------------------------------------------------------------ |
 | `sampleId` | genome name                                                                          |
 | `empty`    | the MAF `e` line: `srcRefName`, `srcStart`, `size`, `strand`, `srcSize` and `status` |
 
-### noteUnmatched
+### `noteUnmatched(message)`
 
-Optional. The reader calls it with a `message` after the blocks when none of the
+An optional method, which the reader calls after the blocks when none of the
 `sampleIds` was in the region.
 
 ## Genome names
@@ -71,22 +97,6 @@ const file = await openTaf({
   sampleIds: new Set(['hg38', 'Species1.1']),
 })
 ```
-
-## Methods
-
-| Method                           | Description                                                |
-| -------------------------------- | ---------------------------------------------------------- |
-| `readBlocks(query, sink, opts)`  | download and parse a region                                |
-| `readSlice(query, opts)`         | the download half of `readBlocks`                          |
-| `parseSlice(slice, query, sink)` | the parse half of `readBlocks`, synchronous                |
-| `getRefNames()`                  | reference sequences in the index                           |
-| `estimatedBytes(regions)`        | compressed bytes a read downloads, computed from the index |
-
-- `opts` is `{ signal }`, an `AbortSignal`.
-- Use `readSlice` and `parseSlice` to report progress between the two halves.
-  `readSlice` resolves to `undefined` if the index lacks the reference sequence.
-- A read at the end of the last sequence can download more than `estimatedBytes`
-  returns.
 
 ## Parsers
 

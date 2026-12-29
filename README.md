@@ -44,11 +44,32 @@ await file.readBlocks({ refName: 'chr1', start: 1000, end: 2000 }, sink)
 `openMaf` takes the same arguments for a `.maf.gz`. Coordinates are 0-based and
 half-open.
 
-To read only some genomes, pass `sampleIds`, a `Set` of genome names, to
-`openTaf` or `openMaf`.
+[`@gmod/range-cache-filehandle`](https://github.com/GMOD/range-cache-filehandle)
+merges nearby reads into one HTTP request and reuses bytes across queries. For
+local files, pass a `LocalFile` from
+[`generic-filehandle2`](https://github.com/GMOD/generic-filehandle2):
 
-See [docs/api.md](docs/api.md) for the sink's arguments, how genome names are
-split, and the other methods.
+```typescript
+import { LocalFile } from 'generic-filehandle2'
+
+const local = await openTaf({
+  filehandle: new LocalFile('alignment.taf.gz'),
+  taiFilehandle: new LocalFile('alignment.taf.gz.tai'),
+})
+```
+
+To read only some genomes, pass `sampleIds`:
+
+```typescript
+const primates = await openTaf({
+  filehandle,
+  taiFilehandle,
+  sampleIds: new Set(['hg38', 'panTro6']),
+})
+```
+
+See [docs/api.md](docs/api.md) for the full API, including the sink's arguments
+and how genome names are split.
 
 ## License
 

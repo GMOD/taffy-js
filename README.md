@@ -27,19 +27,40 @@ const file = await openTaf({
   taiFilehandle: new RemoteFileWithRangeCache(`${url}.tai`),
 })
 
+interface Row {
+  sampleId: string
+  refName: string
+  start: number
+  strand: number
+  seq: string
+}
+const blocks: { start: number; end: number; rows: Row[] }[] = []
+
 const sink: MafBlockSink = {
   startBlock(id, start, end) {
-    console.log(`block at ${start}-${end}`)
+    blocks.push({ start, end, rows: [] })
   },
-  addRow(sampleId, text, from, to, srcRefName, srcStart, strand) {
-    console.log(sampleId, srcRefName, srcStart, strand, text.slice(from, to))
+  addRow(sampleId, text, from, to, refName, start, strand) {
+    const seq = text.slice(from, to)
+    blocks.at(-1)!.rows.push({ sampleId, refName, start, strand, seq })
   },
-  addEmpty(sampleId, { status }) {
-    console.log(sampleId, 'has no sequence here', status)
-  },
+  // called for a genome with no sequence in the block (a MAF `e` line)
+  addEmpty() {},
 }
 await file.readBlocks({ refName: 'chr1', start: 1000, end: 2000 }, sink)
+
+for (const { start, end, rows } of blocks) {
+  console.log(`block at ${start}-${end}`)
+  for (const { sampleId, seq } of rows) {
+    console.log(sampleId, seq)
+  }
+}
 ```
+
+`readBlocks` resolves to nothing. It passes each block and row to the methods of
+the sink, and has made every call by the time its promise resolves. The sink
+above collects them into `blocks`. Blocks that overlap the region are returned
+whole, so the first and last can extend past it.
 
 `openMaf` takes the same arguments for a `.maf.gz`. Coordinates are 0-based and
 half-open.

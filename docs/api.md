@@ -18,7 +18,8 @@ A `query` is `{ refName, start, end }`, 0-based and half-open. `opts` is
 `{ signal }`, an `AbortSignal`.
 
 - `readBlocks(query, sink, opts)`: read the blocks overlapping a region into a
-  [sink](#mafblocksink), in file order.
+  [sink](#mafblocksink), in file order. Resolves to nothing, once the sink has
+  every block.
 - `getRefNames()`: the reference sequences in the index.
 - `estimatedBytes(regions)`: the compressed bytes that reading an array of
   queries downloads, from the index. A read at the end of the last sequence can

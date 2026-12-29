@@ -71,6 +71,12 @@ const primates = await openTaf({
 See [docs/api.md](docs/api.md) for the full API, including the sink's arguments
 and how genome names are split.
 
+## Academic use
+
+Written with [NHGRI](http://genome.gov) funding as part of
+[JBrowse](http://jbrowse.org). If you use this in a publication, please cite the
+most recent JBrowse paper at [jbrowse.org](http://jbrowse.org).
+
 ## License
 
 MIT

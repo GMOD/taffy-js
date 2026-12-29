@@ -17,6 +17,8 @@ Open a `.taf.gz` or a `.maf.gz`. Each reads the index and resolves to a
 A `query` is `{ refName, start, end }`, 0-based and half-open. `opts` is
 `{ signal }`, an `AbortSignal`.
 
+- `getBlocks(query, opts)`: the blocks overlapping a region, in file order, as
+  an array of [`MafBlock`](#mafblock).
 - `readBlocks(query, sink, opts)`: read the blocks overlapping a region into a
   [sink](#mafblocksink), in file order. Resolves to nothing, once the sink has
   every block.
@@ -31,6 +33,26 @@ To report progress between the download and the parse, call the two halves of
 - `readSlice(query, opts)`: the download. Resolves to `undefined` if the index
   lacks the reference sequence.
 - `parseSlice(slice, query, sink)`: the parse, which is synchronous.
+
+## `MafBlock`
+
+| Field          | Description                                                              |
+| -------------- | ------------------------------------------------------------------------ |
+| `id`           | bgzf virtual offset of the block, the same in every read that returns it |
+| `start`, `end` | reference coordinates, always on the forward strand                      |
+| `refSeq`       | the reference sequence, gaps included                                    |
+| `refSampleId`  | sample id of the reference row, `undefined` if `sampleIds` leaves it out |
+| `rows`         | a `MafRow` for each aligned sequence, the reference's included           |
+| `empties`      | the MAF `e` lines: the fields of [`addEmpty`](#addemptysampleid-empty)   |
+
+A `MafRow` has `seq`, the aligned sequence with its gaps, and the `sampleId`,
+`srcRefName`, `srcStart`, `strand`, `srcSize` and `context` that
+[`addRow`](#addrowsampleid-text-from-to-srcrefname-srcstart-strand-srcsize-context)
+describes.
+
+If none of the `sampleIds` is in the region, each block has empty `rows` and
+`empties`. To get a message in that case, use `readBlocks` with a sink that has
+[`noteUnmatched`](#noteunmatchedmessage).
 
 ## `MafBlockSink`
 

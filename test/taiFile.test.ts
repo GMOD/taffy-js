@@ -125,6 +125,50 @@ describe('openTaf', () => {
   })
 })
 
+describe('getBlocks', () => {
+  test.each([
+    ['MAF', openMaf, 'stanzas.maf.gz', 'chr1'],
+    ['TAF', openTaf, 'evolverMammals.taf.gz', 'Anc0refChr0'],
+  ])('returns what readBlocks passes to a sink: %s', async (...args) => {
+    const [, open, name, refName] = args
+    const file = await open(local(name))
+    const blocks = await file.getBlocks({ refName, start: 0, end: 5000 })
+    const { blocks: expected } = await blocksOf(file, refName, 0, 5000)
+    expect(blocks.length).toBeGreaterThan(0)
+    expect(
+      blocks.map(({ id, refSeq, rows, empties, ...rest }) => ({
+        ...rest,
+        uniqueId: id,
+        refSrc: '',
+        seq: refSeq,
+        alignments: Object.fromEntries(
+          rows.map(({ sampleId, ...row }) => [sampleId, row]),
+        ),
+        empties: Object.fromEntries(
+          empties.map(({ sampleId, ...empty }) => [sampleId, empty]),
+        ),
+      })),
+    ).toEqual(expected)
+  })
+
+  test('is empty for a chromosome the index lacks', async () => {
+    const file = await openMaf(local('stanzas.maf.gz'))
+    expect(
+      await file.getBlocks({ refName: 'nope', start: 0, end: 5000 }),
+    ).toEqual([])
+  })
+
+  test('rejects when aborted', async () => {
+    const file = await openMaf(local('stanzas.maf.gz'))
+    await expect(
+      file.getBlocks(
+        { refName: 'chr1', start: 0, end: 5000 },
+        { signal: AbortSignal.abort() },
+      ),
+    ).rejects.toThrow()
+  })
+})
+
 test('an aborted read parses nothing', async () => {
   const file = await openMaf(local('stanzas.maf.gz'))
   const sink = new ObjectSink()

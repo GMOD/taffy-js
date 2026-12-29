@@ -19,48 +19,24 @@ npm install @gmod/taffy @gmod/range-cache-filehandle
 import { openTaf } from '@gmod/taffy'
 import { RemoteFileWithRangeCache } from '@gmod/range-cache-filehandle'
 
-import type { MafBlockSink } from '@gmod/taffy'
-
 const url = 'https://example.com/alignment.taf.gz'
 const file = await openTaf({
   filehandle: new RemoteFileWithRangeCache(url),
   taiFilehandle: new RemoteFileWithRangeCache(`${url}.tai`),
 })
 
-interface Row {
-  sampleId: string
-  refName: string
-  start: number
-  strand: number
-  seq: string
-}
-const blocks: { start: number; end: number; rows: Row[] }[] = []
-
-const sink: MafBlockSink = {
-  startBlock(id, start, end) {
-    blocks.push({ start, end, rows: [] })
-  },
-  addRow(sampleId, text, from, to, refName, start, strand) {
-    const seq = text.slice(from, to)
-    blocks.at(-1)!.rows.push({ sampleId, refName, start, strand, seq })
-  },
-  // called for a genome with no sequence in the block (a MAF `e` line)
-  addEmpty() {},
-}
-await file.readBlocks({ refName: 'chr1', start: 1000, end: 2000 }, sink)
+const blocks = await file.getBlocks({ refName: 'chr1', start: 1000, end: 2000 })
 
 for (const { start, end, rows } of blocks) {
   console.log(`block at ${start}-${end}`)
-  for (const { sampleId, seq } of rows) {
-    console.log(sampleId, seq)
+  for (const { sampleId, srcRefName, srcStart, strand, seq } of rows) {
+    console.log(sampleId, srcRefName, srcStart, strand, seq)
   }
 }
 ```
 
-`readBlocks` resolves to nothing. It passes each block and row to the methods of
-the sink, and has made every call by the time its promise resolves. The sink
-above collects them into `blocks`. Blocks that overlap the region are returned
-whole, so the first and last can extend past it.
+Blocks that overlap the region are returned whole, so the first and last can
+extend past it.
 
 `openMaf` takes the same arguments for a `.maf.gz`. Coordinates are 0-based and
 half-open.
@@ -89,8 +65,9 @@ const primates = await openTaf({
 })
 ```
 
-See [docs/api.md](docs/api.md) for the full API, including the sink's arguments
-and how genome names are split.
+For large alignments, `readBlocks` passes each row to a callback instead of
+building an object for it. See [docs/api.md](docs/api.md#mafblocksink) for its
+arguments, the rest of the API and how genome names are split.
 
 ## Academic use
 

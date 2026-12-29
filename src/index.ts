@@ -6,6 +6,7 @@ export {
   readRunLengthEncoded,
 } from './taiFile.ts'
 export type { OpenArgs } from './taiFile.ts'
+export type { MafBlock, MafRow } from './collectBlocks.ts'
 export type { MafBlockSink } from './mafBlockSink.ts'
 export type {
   AlignmentContext,

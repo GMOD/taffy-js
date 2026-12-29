@@ -1,5 +1,6 @@
 import { unzip } from '@gmod/bgzf-filehandle'
 
+import { collectInto } from './collectBlocks.ts'
 import { readMafBlocks } from './mafParsing.ts'
 import { MafStanzaReader } from './mafStanzaReader.ts'
 import { makeSourceResolver } from './sourceNames.ts'
@@ -8,6 +9,7 @@ import { makeRefNameFilter } from './taiIndex.ts'
 import { readTaiIndex, readTaiSlice, taiRegionByteSize } from './taiSlice.ts'
 import { NEWLINE } from './textLines.ts'
 
+import type { MafBlock } from './collectBlocks.ts'
 import type { MafBlockSink } from './mafBlockSink.ts'
 import type { KeepBlock, PastQuery } from './mafStanzaReader.ts'
 import type { IndexData } from './taiIndex.ts'
@@ -74,7 +76,17 @@ export class TaiFile {
     return taiRegionByteSize(this.index, regions)
   }
 
-  /** The blocks overlapping `query` into `sink`, in file order. */
+  /** The blocks overlapping `query` as plain objects, in file order. */
+  async getBlocks(query: RefRegion, opts?: ReadOpts) {
+    const blocks: MafBlock[] = []
+    await this.readBlocks(query, collectInto(blocks), opts)
+    return blocks
+  }
+
+  /**
+   * The blocks overlapping `query` into `sink`, in file order: what
+   * {@link getBlocks} reads, with no object built per block or row.
+   */
   async readBlocks(query: RefRegion, sink: MafBlockSink, opts?: ReadOpts) {
     const slice = await this.readSlice(query, opts)
     opts?.signal?.throwIfAborted()

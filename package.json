@@ -1,6 +1,6 @@
 {
   "name": "@gmod/taffy",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "packageManager": "pnpm@11.15.1",
   "description": "Read regions of bgzip-compressed MAF and TAF multiple alignments with a taffy .tai index",
   "license": "MIT",
